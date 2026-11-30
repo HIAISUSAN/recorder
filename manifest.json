@@ -1,0 +1,19 @@
+{
+  "name": "隨身錄音筆記",
+  "short_name": "錄音筆記",
+  "description": "點一下就錄,手機錄音,存雲端",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1420",
+  "theme_color": "#0f1420",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230f1420'/%3E%3Ccircle cx='90' cy='78' r='30' fill='%234ade80'/%3E%3Crect x='82' y='108' width='16' height='34' rx='8' fill='%234ade80'/%3E%3Crect x='60' y='140' width='60' height='12' rx='6' fill='%234ade80'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
