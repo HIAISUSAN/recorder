@@ -11,7 +11,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <title>隨身錄音筆記</title>
-<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
   :root{
     --bg:#0f1420; --bg2:#141b2a; --card:#1a2234; --card2:#212b40;
@@ -141,22 +140,23 @@ const GCLIENT="409594378047-bm6qpscjmnijd2si6gbno8l889gqsrn0.apps.googleusercont
 const GSCOPE="https://www.googleapis.com/auth/drive.file";
 const FOLDER_NAME="錄音神收件匣";
 const DRV="https://www.googleapis.com/drive/v3/files", UPL="https://www.googleapis.com/upload/drive/v3/files";
-let tokenClient=null, tokenWaiters=[];
 function tokenValid(){ try{ const t=JSON.parse(LS.get("g_tok")||"null"); return t && t.exp>Date.now()+120000 ? t.tok : null; }catch(e){ return null; } }
-function initGis(){
-  if(tokenClient) return true;
-  if(!(window.google && google.accounts && google.accounts.oauth2)) return false;
-  const done=tok=>{ const w=tokenWaiters; tokenWaiters=[]; w.forEach(f=>f(tok)); };
-  tokenClient=google.accounts.oauth2.initTokenClient({client_id:GCLIENT, scope:GSCOPE,
-    callback:r=>{ if(r && r.access_token){ LS.set("g_tok",JSON.stringify({tok:r.access_token,exp:Date.now()+(r.expires_in-60)*1000})); LS.set("g_ok","1"); done(r.access_token); } else done(null); },
-    error_callback:()=>done(null)});
-  return true;
+// 沒有通行證就整頁跳到 Google 登入,登完自動跳回來(不跳小視窗,iPhone 主畫面 App 才不會卡)
+function gotoGoogle(){
+  const st=Math.random().toString(36).slice(2);
+  LS.set("g_state",st); LS.set("g_back",String(Date.now()));
+  const back=location.origin+location.pathname;
+  location.href="https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:GCLIENT,redirect_uri:back,
+    response_type:"token",scope:GSCOPE,state:st,include_granted_scopes:"true",prompt:LS.get("g_ok")?"":"consent"});
 }
-// 一定要在「按鍵當下」呼叫,Google 登入小視窗才不會被擋
-function askToken(){
-  const t=tokenValid(); if(t) return Promise.resolve(t);
-  if(!initGis()) return Promise.resolve(null);
-  return new Promise(res=>{ tokenWaiters.push(res); tokenClient.requestAccessToken({prompt: LS.get("g_ok") ? "" : "consent"}); });
+function takeTokenFromUrl(){       // Google 跳回來時網址後面帶著通行證
+  if(!location.hash.includes("access_token")) return false;
+  const h=new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null,"",location.pathname);
+  if(h.get("state")!==LS.get("g_state")) return false;
+  LS.set("g_tok",JSON.stringify({tok:h.get("access_token"),exp:Date.now()+(Number(h.get("expires_in")||3600)-60)*1000}));
+  LS.set("g_ok","1"); LS.set("g_state","");
+  return true;
 }
 async function gfetch(method,url,body,headers={}){
   const tok=tokenValid(); if(!tok) throw new Error("no-token");
@@ -290,7 +290,7 @@ async function showNote(id){
   }catch(e){ sheet.innerHTML=`<div class="empty">讀不到,可能需要重新登入 Google</div><button class="btn" id="backN">← 回去</button>`;
     document.getElementById("backN").onclick=openNotes; }
 }
-notesBtn.onclick=()=>{ if(tokenValid()) openNotes(); else askToken().then(t=>{ if(t) checkNotes().then(openNotes); }); };
+notesBtn.onclick=()=>{ if(tokenValid()) openNotes(); else gotoGoogle(); };
 setInterval(()=>{ if(document.visibilityState==="visible" && unlocked) checkNotes(); },5*60*1000);
 
 /* ============ 錄音(默默的) ============ */
@@ -312,27 +312,32 @@ function pickMime(){
 async function startRec(){
   if(recording) return;
   startBtn.disabled=true;
-  const tokReady=askToken();          // 按鍵當下要雲端通行證(一小時內不會再問)
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    stream=await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),20000))]);
   }catch(e){
-    startBtn.disabled=false;
-    say("沒拿到麥克風:請按「允許」,或改用 Safari 開");
+    showFruit(false);
+    say("沒拿到麥克風:請按「允許」,或關掉 App 再開一次");
     return;
   }
+  try{
   chunks=[];
   const mime=pickMime();
   try{ mediaRec = mime? new MediaRecorder(stream,{mimeType:mime}) : new MediaRecorder(stream); }
   catch(e){ mediaRec=new MediaRecorder(stream); }
   recording=true; startTime=Date.now();
   const realMime=(mediaRec.mimeType||mime||"audio/mp4").split(";")[0];
-  streamer=new Streamer(`錄音中_${stampOf(new Date(startTime))}.${extFor(realMime)}`,realMime,tokReady);
+  streamer=tokenValid() ? new Streamer(`錄音中_${stampOf(new Date(startTime))}.${extFor(realMime)}`,realMime,null) : null;
   mediaRec.ondataavailable=e=>{ if(e.data&&e.data.size){ chunks.push(e.data); if(streamer) streamer.push(e.data); } };
   mediaRec.onstop=onStop;
   mediaRec.start(1000);
   showFruit(true); say("");
   requestWake();
-  tokReady.then(t=>{ if(t){ retryPending(); checkNotes(); } });
+  }catch(e){
+    recording=false; try{ stream.getTracks().forEach(t=>t.stop()); }catch(_){}
+    showFruit(false); say("開始失敗,請再按一次「開始」");
+  }
 }
 
 function stopRec(){ if(mediaRec && mediaRec.state!=="inactive"){ stopBtn.disabled=true; mediaRec.stop(); } }
@@ -395,9 +400,12 @@ function askSlides(rec){
   document.getElementById("sSkip").onclick=()=>finish(rec);
 }
 function finish(rec){
-  const tokReady=askToken();          // 按鍵當下:錄超過一小時通行證會過期,這裡補要
   endSheet();
-  (async()=>{ try{ await dbPut(rec); }catch(e){} await saveToCloud(rec,tokReady); })();
+  (async()=>{
+    try{ await dbPut(rec); }catch(e){}
+    if(tokenValid()) await saveToCloud(rec,null);
+    else { say("連到 Google 存檔中…"); setTimeout(gotoGoogle,600); }   // 登完跳回來會自動補傳
+  })();
 }
 
 startBtn.onclick=startRec;
@@ -575,7 +583,11 @@ document.addEventListener("visibilitychange",()=>{
 
 /* ============ 啟動 ============ */
 if(!window.crypto || !crypto.subtle){ lockEl.innerHTML='<div class="msg">請用 Safari 以 https 開啟這個網址。</div>'; }
-else showLockScreen();
+else {
+  const back=takeTokenFromUrl() && Date.now()-Number(LS.get("g_back")||0)<180000;
+  LS.set("g_back","");
+  if(back && LS.get("lock_pin")) doUnlock(); else showLockScreen();
+}
 </script>
 </body>
 </html>
