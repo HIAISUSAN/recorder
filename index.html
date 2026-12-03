@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <title>隨身錄音筆記</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
   :root{
     --bg:#0f1420; --bg2:#141b2a; --card:#1a2234; --card2:#212b40;
@@ -34,6 +35,17 @@
     background:var(--card2); color:var(--text); font-size:22px; font-weight:800; letter-spacing:2px; cursor:pointer;}
   .pair button:active{transform:scale(.97);}
   .pair button:disabled{opacity:.28;}
+  .notesbtn{background:rgba(74,222,128,.12); border:1px solid var(--mint); color:var(--mint); border-radius:999px;
+    padding:10px 18px; font-size:15px; font-weight:700; cursor:pointer;}
+  .nitem{display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); color:var(--text);
+    border-radius:12px; padding:12px 14px; margin-bottom:8px; font-size:14px; cursor:pointer;}
+  .nitem.new{border-color:var(--mint);}
+  .nitem small{display:block; color:var(--muted); font-size:12px; margin-top:2px;}
+  .md{font-size:14.5px; line-height:1.75; word-break:break-word;}
+  .md h1{font-size:18px;} .md h2{font-size:16px; margin:18px 0 6px; color:var(--mint);} .md h3{font-size:15px; margin:12px 0 4px;}
+  .md blockquote{margin:8px 0; padding:6px 12px; border-left:3px solid var(--mint); color:var(--muted);}
+  .md ul{padding-left:20px; margin:4px 0;} .md hr{border:none; border-top:1px solid var(--line); margin:14px 0;}
+  .md pre{white-space:pre-wrap; font-size:12.5px; background:var(--card); padding:8px; border-radius:8px; overflow-x:auto;}
   .files{position:fixed; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); text-align:center;}
   .files button{background:none; border:none; color:var(--muted2); font-size:12px; cursor:pointer; padding:8px;}
 
@@ -91,6 +103,7 @@
     <button id="stopBtn" disabled>結束</button>
   </div>
   <div class="note" id="note"></div>
+  <button class="notesbtn" id="notesBtn" style="display:none">📄 筆記</button>
 </div>
 <div class="files"><button id="filesBtn">錄音檔</button></div>
 
@@ -123,8 +136,165 @@ function dbPut(o){return new Promise((res,rej)=>{const t=db.transaction("recs","
 function dbAll(){return new Promise((res,rej)=>{const t=db.transaction("recs","readonly");const rq=t.objectStore("recs").getAll();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=rej;});}
 function dbDel(id){return new Promise((res,rej)=>{const t=db.transaction("recs","readwrite");t.objectStore("recs").delete(id);t.oncomplete=res;t.onerror=rej;});}
 
+/* ============ Google 雲端硬碟(邊錄邊傳,傳完刪手機檔) ============ */
+const GCLIENT="409594378047-bm6qpscjmnijd2si6gbno8l889gqsrn0.apps.googleusercontent.com";
+const GSCOPE="https://www.googleapis.com/auth/drive.file";
+const FOLDER_NAME="錄音神收件匣";
+const DRV="https://www.googleapis.com/drive/v3/files", UPL="https://www.googleapis.com/upload/drive/v3/files";
+let tokenClient=null, tokenWaiters=[];
+function tokenValid(){ try{ const t=JSON.parse(LS.get("g_tok")||"null"); return t && t.exp>Date.now()+120000 ? t.tok : null; }catch(e){ return null; } }
+function initGis(){
+  if(tokenClient) return true;
+  if(!(window.google && google.accounts && google.accounts.oauth2)) return false;
+  const done=tok=>{ const w=tokenWaiters; tokenWaiters=[]; w.forEach(f=>f(tok)); };
+  tokenClient=google.accounts.oauth2.initTokenClient({client_id:GCLIENT, scope:GSCOPE,
+    callback:r=>{ if(r && r.access_token){ LS.set("g_tok",JSON.stringify({tok:r.access_token,exp:Date.now()+(r.expires_in-60)*1000})); LS.set("g_ok","1"); done(r.access_token); } else done(null); },
+    error_callback:()=>done(null)});
+  return true;
+}
+// 一定要在「按鍵當下」呼叫,Google 登入小視窗才不會被擋
+function askToken(){
+  const t=tokenValid(); if(t) return Promise.resolve(t);
+  if(!initGis()) return Promise.resolve(null);
+  return new Promise(res=>{ tokenWaiters.push(res); tokenClient.requestAccessToken({prompt: LS.get("g_ok") ? "" : "consent"}); });
+}
+async function gfetch(method,url,body,headers={}){
+  const tok=tokenValid(); if(!tok) throw new Error("no-token");
+  const r=await fetch(url,{method,headers:{Authorization:"Bearer "+tok,...headers},body});
+  if(!r.ok) throw new Error("drive "+r.status);
+  return r;
+}
+async function getFolder(){
+  let id=LS.get("g_folder"); if(id) return id;
+  const q=encodeURIComponent(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const j=await (await gfetch("GET",`${DRV}?q=${q}&fields=files(id)`)).json();
+  id=j.files && j.files[0] && j.files[0].id;
+  if(!id){ const c=await (await gfetch("POST",`${DRV}?fields=id`,JSON.stringify({name:FOLDER_NAME,mimeType:"application/vnd.google-apps.folder"}),{"Content-Type":"application/json"})).json(); id=c.id; }
+  LS.set("g_folder",id); return id;
+}
+const CH=256*1024;
+class Streamer{                       // 可續傳上傳:錄音的每一小段一到就往雲端送
+  constructor(name,mime,ready){
+    this.name=name; this.mime=mime; this.sent=0; this.buf=[]; this.bufSize=0; this.url=null; this.dead=false; this.fileId=null;
+    this.q=Promise.resolve(ready).then(()=>this.open()).catch(()=>{ this.dead=true; });
+  }
+  async open(){
+    const folder=await getFolder();
+    const r=await gfetch("POST",`${UPL}?uploadType=resumable&fields=id`,
+      JSON.stringify({name:this.name,parents:[folder],mimeType:this.mime}),
+      {"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":this.mime});
+    this.url=r.headers.get("Location"); if(!this.url) throw new Error("no-session");
+  }
+  push(b){ if(this.dead) return; this.buf.push(b); this.bufSize+=b.size;
+    if(this.bufSize>=CH*4) this.enqueue(Math.floor(this.bufSize/CH)*CH,false); }
+  enqueue(n,final){
+    const all=new Blob(this.buf), part=all.slice(0,n,this.mime), rest=all.slice(n);
+    this.buf=[rest]; this.bufSize=rest.size;
+    this.q=this.q.then(()=>this.put(part,final)).catch(()=>{ this.dead=true; });
+  }
+  put(part,final){ return new Promise((res,rej)=>{
+    if(this.dead||!this.url) return rej(new Error("dead"));
+    const start=this.sent, total=final?String(start+part.size):"*";
+    const x=new XMLHttpRequest(); x.open("PUT",this.url);
+    x.setRequestHeader("Content-Range", part.size?`bytes ${start}-${start+part.size-1}/${total}`:`bytes */${total}`);
+    x.onload=()=>{
+      if(!final && x.status===308){ this.sent+=part.size; return res(); }
+      if(final && (x.status===200||x.status===201)){ try{ this.fileId=JSON.parse(x.responseText).id; }catch(e){} this.sent+=part.size; return res(); }
+      rej(new Error("put "+x.status));
+    };
+    x.onerror=()=>rej(new Error("net")); x.send(part);
+  }); }
+  finish(){ this.enqueue(this.bufSize,true); return this.q.then(()=>{ if(this.dead||!this.fileId) throw new Error("fail"); return this.fileId; }); }
+}
+function stampOf(d){ const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`; }
+const pendingUp={};                   // rec.id → 邊錄邊傳的結果(雲端檔案 id 或 null)
+
+async function saveToCloud(rec,tokReady){
+  say("存到雲端中…");
+  let id=await (pendingUp[rec.id]||Promise.resolve(null));
+  delete pendingUp[rec.id];
+  if(!id){                            // 邊錄邊傳沒成功 → 整個檔再傳一次
+    const s=new Streamer(`錄音中_${stampOf(new Date(rec.createdAt))}.${extFor(rec.mime)}`,rec.mime,tokReady);
+    s.push(rec.blob);
+    id=await s.finish().catch(()=>null);
+  }
+  if(id){
+    try{
+      await gfetch("PATCH",`${DRV}/${id}`,JSON.stringify({ name:fileName(rec),
+        description:JSON.stringify({topic:rec.course,kind:rec.kind,slides:rec.slides||"",minutes:Math.round(rec.duration/6)/10}),
+        properties:{rec:"1",kind:rec.kind,st:"new"} }),{"Content-Type":"application/json"});
+      await dbDel(rec.id);            // 雲端確定有了才刪手機裡的
+      say("已存到雲端 ✓");
+      return true;
+    }catch(e){}
+  }
+  rec.status="待上傳"; try{ await dbPut(rec); }catch(e){}
+  say("雲端暫時沒存成功,檔案先留在手機,下次按「開始」會自動補傳");
+  return false;
+}
+async function retryPending(){
+  if(!db||!tokenValid()) return;
+  for(const r of await dbAll()){ if(r.kind && !pendingUp[r.id]) await saveToCloud(r,null); }
+}
+
+/* ============ 整理好的筆記(電腦整理完放回雲端,這裡顯示) ============ */
+const notesBtn=document.getElementById("notesBtn");
+let notesCache=[];
+const seenNotes=()=>{ try{ return JSON.parse(LS.get("seen_notes")||"[]"); }catch(e){ return []; } };
+async function checkNotes(){
+  if(!tokenValid()) return;
+  try{
+    const folder=await getFolder();
+    const q=encodeURIComponent(`'${folder}' in parents and trashed=false and properties has { key='notes' and value='1' }`);
+    const j=await (await gfetch("GET",`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=60&fields=files(id,name,createdTime,description)`)).json();
+    notesCache=j.files||[];
+    const n=notesCache.filter(f=>!seenNotes().includes(f.id)).length;
+    notesBtn.style.display=notesCache.length?"":"none";
+    notesBtn.textContent=n?`📄 有 ${n} 份新筆記`:"📄 筆記";
+  }catch(e){ if(String(e).includes("404")) LS.set("g_folder",""); }
+}
+function mdToHtml(md){
+  const out=[]; let inList=false, inPre=false;
+  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>");
+  for(const line of md.split(/\r?\n/)){
+    if(line.startsWith("```")){ out.push(inPre?"</pre>":"<pre>"); inPre=!inPre; continue; }
+    if(inPre){ out.push(esc(line)+"\n"); continue; }
+    const li=line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
+    if(li){ if(!inList){ out.push("<ul>"); inList=true; } out.push(`<li>${inline(li[1])}</li>`); continue; }
+    if(inList){ out.push("</ul>"); inList=false; }
+    const h=line.match(/^(#{1,3})\s+(.*)/);
+    if(h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+    else if(/^---+\s*$/.test(line)) out.push("<hr>");
+    else if(line.startsWith(">")) out.push(`<blockquote>${inline(line.replace(/^>\s?/,""))}</blockquote>`);
+    else if(line.trim()) out.push(`<p>${inline(line)}</p>`);
+  }
+  if(inList) out.push("</ul>"); if(inPre) out.push("</pre>");
+  return out.join("");
+}
+function openNotes(){
+  const seen=seenNotes();
+  sheet.innerHTML=`<h3>整理好的筆記</h3>${notesCache.map(f=>{ const d=new Date(f.createdTime);
+    return `<button class="nitem ${seen.includes(f.id)?"":"new"}" data-id="${f.id}">${esc(f.name.replace(/\.md$/,""))}<small>${d.getMonth()+1}/${d.getDate()} 整理完成${seen.includes(f.id)?"":" · 新"}</small></button>`; }).join("")}
+    <button class="btn" id="closeN">關閉</button>`;
+  sheet.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>showNote(b.dataset.id));
+  document.getElementById("closeN").onclick=closeSheet;
+  modal.classList.add("show");
+}
+async function showNote(id){
+  sheet.innerHTML=`<div class="empty">讀取中…</div>`;
+  try{
+    const txt=await (await gfetch("GET",`${DRV}/${id}?alt=media`)).text();
+    const s=seenNotes(); if(!s.includes(id)){ s.push(id); LS.set("seen_notes",JSON.stringify(s.slice(-300))); }
+    sheet.innerHTML=`<button class="btn" id="backN">← 回筆記列表</button><div class="md">${mdToHtml(txt)}</div><button class="btn" id="backN2">← 回筆記列表</button>`;
+    document.getElementById("backN").onclick=document.getElementById("backN2").onclick=()=>{ checkNotes(); openNotes(); };
+  }catch(e){ sheet.innerHTML=`<div class="empty">讀不到,可能需要重新登入 Google</div><button class="btn" id="backN">← 回去</button>`;
+    document.getElementById("backN").onclick=openNotes; }
+}
+notesBtn.onclick=()=>{ if(tokenValid()) openNotes(); else askToken().then(t=>{ if(t) checkNotes().then(openNotes); }); };
+setInterval(()=>{ if(document.visibilityState==="visible" && unlocked) checkNotes(); },5*60*1000);
+
 /* ============ 錄音(默默的) ============ */
-let recording=false, mediaRec, chunks=[], stream, startTime, wakeLock=null;
+let recording=false, mediaRec, chunks=[], stream, startTime, wakeLock=null, streamer=null;
 
 function fmt(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   const mm=String(m).padStart(2,"0"),ss=String(x).padStart(2,"0");return h>0?`${h}:${mm}:${ss}`:`${mm}:${ss}`;}
@@ -142,6 +312,7 @@ function pickMime(){
 async function startRec(){
   if(recording) return;
   startBtn.disabled=true;
+  const tokReady=askToken();          // 按鍵當下要雲端通行證(一小時內不會再問)
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   }catch(e){
@@ -153,12 +324,15 @@ async function startRec(){
   const mime=pickMime();
   try{ mediaRec = mime? new MediaRecorder(stream,{mimeType:mime}) : new MediaRecorder(stream); }
   catch(e){ mediaRec=new MediaRecorder(stream); }
-  mediaRec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  recording=true; startTime=Date.now();
+  const realMime=(mediaRec.mimeType||mime||"audio/mp4").split(";")[0];
+  streamer=new Streamer(`錄音中_${stampOf(new Date(startTime))}.${extFor(realMime)}`,realMime,tokReady);
+  mediaRec.ondataavailable=e=>{ if(e.data&&e.data.size){ chunks.push(e.data); if(streamer) streamer.push(e.data); } };
   mediaRec.onstop=onStop;
   mediaRec.start(1000);
-  recording=true; startTime=Date.now();
   showFruit(true); say("");
   requestWake();
+  tokReady.then(t=>{ if(t){ retryPending(); checkNotes(); } });
 }
 
 function stopRec(){ if(mediaRec && mediaRec.state!=="inactive"){ stopBtn.disabled=true; mediaRec.stop(); } }
@@ -171,10 +345,12 @@ async function onStop(){
   const blob=new Blob(chunks,{type});
   if(stream) stream.getTracks().forEach(t=>t.stop());
   showFruit(false);
+  const st=streamer; streamer=null;
   if(blob.size<1200 || dur<0.6){ say("太短了,沒有存"); return; }
   const now=new Date(startTime);
   const rec={ id:"r_"+now.getTime(), course:COURSE, kind:"", slides:"", createdAt:now.toISOString(),
-    duration:dur, mime:type, blob, status:"待上傳" };
+    duration:dur, mime:type.split(";")[0], blob, status:"待上傳" };
+  if(st) pendingUp[rec.id]=st.finish().catch(()=>null);
   try{ await dbPut(rec); }
   catch(e){ say("存檔失敗:手機空間可能不足"); return; }
   askTopic(rec);
@@ -218,10 +394,10 @@ function askSlides(rec){
   document.getElementById("sGo").onclick=()=>{ rec.slides=document.getElementById("sIn").value.trim(); finish(rec); };
   document.getElementById("sSkip").onclick=()=>finish(rec);
 }
-async function finish(rec){
+function finish(rec){
+  const tokReady=askToken();          // 按鍵當下:錄超過一小時通行證會過期,這裡補要
   endSheet();
-  try{ await dbPut(rec); }catch(e){}
-  say(`已記下:${rec.course}・${rec.kind}`);
+  (async()=>{ try{ await dbPut(rec); }catch(e){} await saveToCloud(rec,tokReady); })();
 }
 
 startBtn.onclick=startRec;
@@ -315,7 +491,7 @@ async function faceIdCheck(){
 
 function doUnlock(){
   unlocked=true; failCount=0; lockEl.classList.remove("show"); lockEl.innerHTML="";
-  openDB().catch(()=>say("這個瀏覽器不能存檔,請用 Safari 開"));
+  openDB().then(()=>{ checkNotes(); retryPending(); }).catch(()=>say("這個瀏覽器不能存檔,請用 Safari 開"));
 }
 function doLock(){
   if(recording) return;            // 錄音中不上鎖,避免中斷
