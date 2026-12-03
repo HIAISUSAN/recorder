@@ -576,18 +576,10 @@ function offerFaceId(){
   };
 }
 
-document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="hidden"){ hiddenAt=Date.now(); }
-  else if(unlocked && !recording && hiddenAt && Date.now()-hiddenAt>60000){ doLock(); }
-});
-
 /* ============ 啟動 ============ */
-if(!window.crypto || !crypto.subtle){ lockEl.innerHTML='<div class="msg">請用 Safari 以 https 開啟這個網址。</div>'; }
-else {
-  const back=takeTokenFromUrl() && Date.now()-Number(LS.get("g_back")||0)<180000;
-  LS.set("g_back","");
-  if(back && LS.get("lock_pin")) doUnlock(); else showLockScreen();
-}
+// 2026-12-03 Susan 決定:取消 App 密碼鎖(打開就能用,保護交給 iPhone 本身的解鎖)
+takeTokenFromUrl(); LS.set("g_back","");
+doUnlock();
 </script>
 </body>
 </html>
