@@ -15,126 +15,58 @@
   :root{
     --bg:#0f1420; --bg2:#141b2a; --card:#1a2234; --card2:#212b40;
     --line:#2a3447; --text:#e8edf5; --muted:#8b97a8; --muted2:#5f6b7e;
-    --mint:#4ade80; --mint-dim:#22c55e; --red:#f04b5a; --red-dim:#c43744;
-    --amber:#fbbf24; --blue:#60a5fa;
+    --mint:#4ade80; --amber:#fbbf24; --blue:#60a5fa;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
-  html,body{margin:0; padding:0; background:var(--bg); color:var(--text);
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--text); height:100%;
     font-family:-apple-system,"PingFang TC","Noto Sans TC","Helvetica Neue",sans-serif;
     -webkit-font-smoothing:antialiased;}
-  body{min-height:100vh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
-  .wrap{max-width:560px; margin:0 auto; padding:16px 18px 40px;}
+  body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
 
-  header{display:flex; align-items:center; gap:10px; padding:8px 2px 14px;}
-  header .logo{width:36px;height:36px;border-radius:10px;display:block;flex:0 0 auto;}
-  header h1{font-size:19px; margin:0; font-weight:700; letter-spacing:.5px;}
-  header .sub{font-size:11px; color:var(--muted2); margin-top:2px;}
+  /* 主畫面:只有 水果 + 開始 / 結束 */
+  .main{min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:30px 24px; gap:34px;}
+  .fruit{font-size:150px; line-height:1; user-select:none; transition:transform .25s;}
+  .fruit.pop{transform:scale(1.08);}
+  .note{min-height:20px; font-size:14px; color:var(--amber); text-align:center; line-height:1.6;}
+  .pair{display:flex; gap:14px; width:100%; max-width:360px;}
+  .pair button{flex:1; padding:20px 0; border-radius:20px; border:1px solid var(--line);
+    background:var(--card2); color:var(--text); font-size:22px; font-weight:800; letter-spacing:2px; cursor:pointer;}
+  .pair button:active{transform:scale(.97);}
+  .pair button:disabled{opacity:.28;}
+  .files{position:fixed; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); text-align:center;}
+  .files button{background:none; border:none; color:var(--muted2); font-size:12px; cursor:pointer; padding:8px;}
 
-  /* course picker */
-  .courses{display:flex; gap:8px; overflow-x:auto; padding:4px 2px 12px; scrollbar-width:none;}
-  .courses::-webkit-scrollbar{display:none;}
-  .chip{flex:0 0 auto; padding:8px 15px; border-radius:999px; background:var(--card);
-    border:1px solid var(--line); color:var(--muted); font-size:14px; font-weight:600; white-space:nowrap;
-    transition:.15s;}
-  .chip.on{background:rgba(74,222,128,.14); border-color:var(--mint); color:var(--mint);}
-
-  /* recorder panel */
-  .panel{background:linear-gradient(160deg,var(--card),var(--bg2)); border:1px solid var(--line);
-    border-radius:24px; padding:26px 20px 24px; text-align:center; position:relative; overflow:hidden;}
-  .status{font-size:13px; color:var(--muted); height:18px; letter-spacing:1px;}
-  .timer{font-size:46px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:2px;
-    margin:6px 0 4px; font-family:"SF Mono",ui-monospace,monospace;}
-
-  /* level meter */
-  .meter{display:flex; align-items:flex-end; justify-content:center; gap:3px; height:42px; margin:10px auto 6px; max-width:320px;}
-  .meter .bar{flex:1; background:var(--line); border-radius:3px; height:6px; transition:height .08s linear, background .08s;}
-  .meter.live .bar{background:var(--mint-dim);}
-  .silent-warn{display:none; background:rgba(240,75,90,.16); border:1px solid var(--red);
-    color:#ffb4bb; font-size:13px; font-weight:600; padding:8px 12px; border-radius:12px; margin:6px auto 2px; max-width:340px;}
-  .silent-warn.show{display:block; animation:flash 1s infinite;}
-  @keyframes flash{50%{opacity:.5;}}
-
-  /* record button */
-  .recbtn{width:92px;height:92px;border-radius:50%; margin:14px auto 6px; border:none; cursor:pointer;
-    background:var(--red); position:relative; display:flex;align-items:center;justify-content:center;
-    box-shadow:0 8px 30px rgba(240,75,90,.35); transition:.2s;}
-  .recbtn:active{transform:scale(.94);}
-  .recbtn .inner{width:34px;height:34px;border-radius:50%; background:#fff; transition:.25s;}
-  .recbtn.rec{background:var(--card2); box-shadow:0 0 0 4px rgba(240,75,90,.25);}
-  .recbtn.rec .inner{width:28px;height:28px;border-radius:7px; background:var(--red);}
-  .recbtn.rec::before{content:""; position:absolute; inset:-9px; border-radius:50%;
-    border:3px solid var(--red); opacity:.6; animation:pulse 1.4s ease-out infinite;}
-  @keyframes pulse{0%{transform:scale(.9);opacity:.7;}100%{transform:scale(1.25);opacity:0;}}
-  .hint{font-size:12px;color:var(--muted2); margin-top:4px;}
-  .wake{font-size:11px;color:var(--muted2); margin-top:8px;}
-  .wake b{color:var(--mint);}
-
-  /* list */
-  .listhead{display:flex; align-items:baseline; justify-content:space-between; margin:26px 2px 12px;}
-  .listhead h2{font-size:15px; margin:0; font-weight:700;}
-  .listhead .count{font-size:12px; color:var(--muted2);}
-  .empty{text-align:center; color:var(--muted2); font-size:13px; padding:30px 10px; line-height:1.9;}
-
-  .rec{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px 15px; margin-bottom:11px;}
-  .rec .top{display:flex; align-items:center; gap:8px; margin-bottom:9px;}
-  .tag{font-size:11px; font-weight:700; padding:3px 9px; border-radius:7px; background:rgba(96,165,250,.15); color:var(--blue);}
-  .rec .when{font-size:12px; color:var(--muted); margin-left:auto;}
-  .rec .dur{font-size:13px; color:var(--text); font-weight:600; font-variant-numeric:tabular-nums;}
-  .rec audio{width:100%; height:34px; margin:6px 0 10px; }
+  /* 錄音檔清單(收在小字裡,平常看不到) */
+  .modal{position:fixed; inset:0; z-index:50; display:none; align-items:flex-end; justify-content:center;
+    background:rgba(5,8,14,.66);}
+  .modal.show{display:flex;}
+  .sheet{width:100%; max-width:560px; max-height:85vh; overflow-y:auto; background:var(--bg2); border:1px solid var(--line);
+    border-bottom:none; border-radius:24px 24px 0 0; padding:20px 18px calc(20px + env(safe-area-inset-bottom));}
+  .sheet h3{margin:0 0 12px; font-size:17px; text-align:center;}
+  .empty{text-align:center; color:var(--muted2); font-size:13px; padding:24px 10px;}
+  .rec{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px 13px; margin-bottom:10px;}
+  .rec .top{display:flex; align-items:center; gap:8px; font-size:13px;}
+  .rec .when{color:var(--muted); margin-left:auto;}
+  .rec audio{width:100%; height:34px; margin:8px 0;}
   .rec .acts{display:flex; gap:8px;}
   .rec .acts button{flex:1; padding:9px 6px; border-radius:10px; border:1px solid var(--line);
-    background:var(--card2); color:var(--text); font-size:13px; font-weight:600; cursor:pointer; display:flex;
-    align-items:center; justify-content:center; gap:4px;}
-  .rec .acts button:active{transform:scale(.96);}
-  .rec .acts .del{color:#ff8a94; border-color:rgba(240,75,90,.3); background:rgba(240,75,90,.08); flex:0 0 46px;}
-  .badge{font-size:11px; padding:2px 8px; border-radius:6px; font-weight:600;}
-  .badge.wait{background:rgba(251,191,36,.15); color:var(--amber);}
-
-  .badge.busy{background:rgba(96,165,250,.15); color:var(--blue);}
+    background:var(--card2); color:var(--text); font-size:13px; font-weight:600; cursor:pointer;}
+  .rec .acts .del{flex:0 0 46px; color:#ff8a94;}
+  .badge{font-size:11px; padding:2px 8px; border-radius:6px; font-weight:600; background:rgba(251,191,36,.15); color:var(--amber);}
   .badge.done{background:rgba(74,222,128,.15); color:var(--mint);}
-
-  /* 完成錄音鍵 */
-  .finbtn{display:none; width:100%; max-width:320px; margin:14px auto 0; padding:15px; border:none; border-radius:16px;
-    background:var(--mint); color:#062b14; font-size:18px; font-weight:800; letter-spacing:1px; cursor:pointer;
-    box-shadow:0 6px 24px rgba(74,222,128,.3);}
-  .finbtn.show{display:block;}
-  .finbtn:active{transform:scale(.97);}
-  .curcourse{display:inline-block; margin-top:6px; font-size:12px; font-weight:700; padding:3px 10px; border-radius:7px;}
-
-  /* 頂部運轉狀態列 */
-  .runbar{position:sticky; top:0; z-index:20; display:none; align-items:center; gap:10px;
-    margin:0 0 12px; padding:11px 14px; border-radius:14px; font-size:14px; font-weight:700;
-    background:var(--card2); border:1px solid var(--line);}
-  .runbar.show{display:flex;}
-  .runbar.rec{border-color:var(--red); color:#ffb4bb; background:rgba(240,75,90,.14);}
-  .runbar.busy{border-color:var(--blue); color:#bcd7ff; background:rgba(96,165,250,.14);}
-  .runbar.ok{border-color:var(--mint); color:var(--mint); background:rgba(74,222,128,.12);}
-  .runbar.err{border-color:var(--amber); color:var(--amber); background:rgba(251,191,36,.12);}
-  .runbar .sub2{font-weight:500; font-size:12px; opacity:.85; display:block; margin-top:2px;}
-  .dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:0 0 auto;animation:flash 1s infinite;}
-  .spin{width:16px;height:16px;border-radius:50%;border:2.5px solid rgba(255,255,255,.2);border-top-color:currentColor;
-    flex:0 0 auto;animation:rot .8s linear infinite;}
-  @keyframes rot{to{transform:rotate(360deg);}}
-
-  /* 對話框 */
-  .modal{position:fixed; inset:0; z-index:50; display:none; align-items:flex-end; justify-content:center;
-    background:rgba(5,8,14,.66); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);}
-  .modal.show{display:flex;}
-  .sheet{width:100%; max-width:560px; background:var(--bg2); border:1px solid var(--line); border-bottom:none;
-    border-radius:24px 24px 0 0; padding:22px 20px calc(22px + env(safe-area-inset-bottom)); animation:up .22s ease-out;}
-  @keyframes up{from{transform:translateY(40px);opacity:0;}}
-  .sheet h3{margin:0 0 6px; font-size:19px; text-align:center;}
-  .sheet .msg{color:var(--muted); font-size:14px; text-align:center; line-height:1.7; margin-bottom:16px;}
-  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px;}
-  .grid .chip{padding:14px 8px; font-size:15px; text-align:center; border-radius:14px;}
-  .btns{display:flex; flex-direction:column; gap:10px;}
-  .btn{padding:15px; border-radius:14px; border:1px solid var(--line); background:var(--card2); color:var(--text);
-    font-size:16px; font-weight:700; cursor:pointer;}
-  .btn:active{transform:scale(.98);}
-  .btn.go{background:var(--red); border-color:var(--red); color:#fff;}
+  .btn{width:100%; padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--card2); color:var(--text);
+    font-size:16px; font-weight:700; cursor:pointer; margin-top:6px;}
   .btn.ok{background:var(--mint); border-color:var(--mint); color:#062b14;}
-  .btn:disabled{opacity:.4;}
-  .bigicon{font-size:44px; text-align:center; margin-bottom:6px;}
+  .btn small{display:block; font-size:12px; font-weight:500; color:var(--muted); margin-top:3px;}
+  .sheet .msg{color:var(--muted); font-size:13px; text-align:center; margin-bottom:12px;}
+  .sheet .btns{display:flex; flex-direction:column; gap:4px;}
+  .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px;}
+  .chip{padding:14px 8px; border-radius:14px; background:var(--card); border:1px solid var(--line);
+    color:var(--text); font-size:15px; font-weight:700; cursor:pointer;}
+  .chip:active{border-color:var(--mint);}
+  .tin{width:100%; padding:14px; border-radius:14px; border:1px solid var(--line); background:var(--card);
+    color:var(--text); font-size:16px; outline:none; margin-bottom:6px;}
 
   /* 開鎖畫面 */
   .lock{position:fixed; inset:0; z-index:100; background:var(--bg); display:none; flex-direction:column;
@@ -147,140 +79,40 @@
   .lock input{width:100%; max-width:260px; padding:15px; border-radius:14px; border:1px solid var(--line);
     background:var(--card); color:var(--text); font-size:24px; text-align:center; letter-spacing:10px; outline:none;}
   .lock input:focus{border-color:var(--mint);}
-  .lock .btns{width:100%; max-width:300px; margin-top:12px;}
-  .lockbtn{margin-left:auto; background:var(--card); border:1px solid var(--line); color:var(--muted);
-    border-radius:10px; padding:7px 11px; font-size:13px; font-weight:600; cursor:pointer;}
-
-  footer{margin-top:28px; text-align:center; color:var(--muted2); font-size:11px; line-height:1.9;}
-  .tip{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 15px;
-    font-size:12.5px; color:var(--muted); line-height:1.8; margin-top:18px;}
-  .tip b{color:var(--mint);}
-  a{color:var(--mint);}
+  .lock .btns{width:100%; max-width:300px; margin-top:12px; display:flex; flex-direction:column; gap:10px;}
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <header>
-    <img class="logo" src="icons/icon-192.png" alt="">
-    <div>
-      <h1>隨身錄音筆記</h1>
-      <div class="sub">點一下就錄 · 手機錄音 · 存雲端</div>
-    </div>
-    <button class="lockbtn" id="lockNow">🔒 上鎖</button>
-  </header>
-
-  <div class="runbar" id="runbar"></div>
-
-  <div class="panel">
-    <div class="status" id="status">準備就緒</div>
-    <div class="timer" id="timer">00:00</div>
-    <div id="curCourse"></div>
-
-    <div class="meter" id="meter"></div>
-    <div class="silent-warn" id="silentWarn">⚠️ 偵測不到聲音!檢查麥克風有沒有被遮住或斷線</div>
-
-    <button class="recbtn" id="recbtn" aria-label="錄音"><div class="inner"></div></button>
-    <div class="hint" id="hint">按紅鈕 → 選分類 → 開始錄音</div>
-    <button class="finbtn" id="finbtn">✅ 完成錄音</button>
-    <div class="wake" id="wakeInfo"></div>
+<div class="main">
+  <div class="fruit" id="fruit" aria-label="沒在錄音">🍋</div>
+  <div class="pair">
+    <button id="startBtn">開始</button>
+    <button id="stopBtn" disabled>結束</button>
   </div>
-
-  <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
-  <div class="lock show" id="lock"></div>
-
-  <div class="listhead">
-    <h2>我的錄音</h2>
-    <span class="count" id="count"></span>
-  </div>
-  <div id="list"></div>
-
-  <div class="tip">
-    💡 <b>怎麼錄:</b>按紅鈕 → 選分類 → 開始錄音;錄好按綠色「完成錄音」,確認後才會結束並儲存。<br>
-    💡 <b>怎麼存進雲端:</b>錄完按「上傳雲端」→ 選「Google 雲端硬碟」→ 存進「錄音神收件匣」夾。最上面的狀態列會顯示進度。<br>
-    💡 <b>加到主畫面:</b>Safari 底部「分享」→「加入主畫面」,之後點圖示就像一支 App。<br>
-    💡 <b>錄長課:</b>開著這頁、螢幕盡量別鎖(我已幫你請求「螢幕保持喚醒」);上課這種 2 小時長錄,搭配捷徑更穩。
-  </div>
-
-  <footer>隨身錄音筆記 · 資料只存在你這支手機<br>v2</footer>
+  <div class="note" id="note"></div>
 </div>
+<div class="files"><button id="filesBtn">錄音檔</button></div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="lock show" id="lock"></div>
 
 <script>
-/* ============ 課程別 ============ */
-const COURSES = ["DBA","財務管理","AI空調","銷售顧問","HIAI","其他"];
-let curCourse = localStorage.getItem("rec_course") || "DBA";
-const TAGCOLOR = {DBA:"#60a5fa","財務管理":"#4ade80","AI空調":"#38bdf8","銷售顧問":"#f0a84b","HIAI":"#a78bfa","其他":"#8b97a8"};
+/* v3:介面只有「開始 / 結束」。🍎 = 正在錄,🍋 = 沒在錄。不選分類、不跳視窗、不顯示計時。 */
+const COURSE="錄音";
+const fruit=document.getElementById("fruit"), note=document.getElementById("note");
+const startBtn=document.getElementById("startBtn"), stopBtn=document.getElementById("stopBtn");
 
-const curCourseEl=document.getElementById("curCourse");
-function showCurCourse(on){
-  if(!on){ curCourseEl.innerHTML=""; return; }
-  const c=TAGCOLOR[curCourse]||"#8b97a8";
-  curCourseEl.innerHTML=`<span class="curcourse" style="background:${c}22;color:${c}">分類:${curCourse}</span>`;
+function showFruit(rec){
+  fruit.textContent = rec ? "🍎" : "🍋";
+  fruit.setAttribute("aria-label", rec ? "正在錄音" : "沒在錄音");
+  startBtn.disabled = rec; stopBtn.disabled = !rec;
+  fruit.classList.add("pop"); setTimeout(()=>fruit.classList.remove("pop"),250);
 }
+let noteTimer;
+function say(t){ clearTimeout(noteTimer); note.textContent=t||""; if(t) noteTimer=setTimeout(()=>note.textContent="",6000); }
 
-/* ============ 對話框 ============ */
-const modal=document.getElementById("modal"), sheet=document.getElementById("sheet");
-function openSheet(html){ sheet.innerHTML=html; modal.classList.add("show"); }
-function closeSheet(){ modal.classList.remove("show"); sheet.innerHTML=""; }
-
-function askCourse(){
-  let pick=curCourse;
-  openSheet(`
-    <h3>這次錄什麼?</h3>
-    <div class="msg">先選分類,再按「開始錄音」</div>
-    <div class="grid" id="cgrid"></div>
-    <div class="btns">
-      <button class="btn go" id="goRec">● 開始錄音</button>
-      <button class="btn" id="cancelRec">取消</button>
-    </div>`);
-  const g=document.getElementById("cgrid");
-  const draw=()=>{ g.innerHTML=""; COURSES.forEach(c=>{ const b=document.createElement("button");
-    b.className="chip"+(c===pick?" on":""); b.textContent=c; b.onclick=()=>{pick=c; draw();}; g.appendChild(b); }); };
-  draw();
-  document.getElementById("cancelRec").onclick=closeSheet;
-  document.getElementById("goRec").onclick=()=>{ curCourse=pick; localStorage.setItem("rec_course",pick); closeSheet(); startRec(); };
-}
-
-function askFinish(){
-  const sec=(Date.now()-startTime)/1000;
-  openSheet(`
-    <div class="bigicon">⏹️</div>
-    <h3>確定完成錄音?</h3>
-    <div class="msg">分類:${curCourse} · 已錄 ${fmt(sec)}<br>按「確定完成」才會結束並儲存。</div>
-    <div class="btns">
-      <button class="btn ok" id="yesFin">✅ 確定完成</button>
-      <button class="btn" id="noFin">繼續錄音</button>
-    </div>`);
-  document.getElementById("noFin").onclick=closeSheet;
-  document.getElementById("yesFin").onclick=()=>{ closeSheet(); stopRec(); };
-}
-
-function showSaved(rec){
-  openSheet(`
-    <div class="bigicon">✅</div>
-    <h3>錄音完成,已儲存</h3>
-    <div class="msg">分類:${rec.course} · 長度 ${fmt(rec.duration)}<br>錄音已存在這支手機。要現在上傳到雲端嗎?</div>
-    <div class="btns">
-      <button class="btn ok" id="upNow">⬆️ 現在上傳雲端</button>
-      <button class="btn" id="upLater">稍後再說</button>
-    </div>`);
-  document.getElementById("upLater").onclick=closeSheet;
-  document.getElementById("upNow").onclick=()=>{ closeSheet(); shareRec(rec, fileName(rec)); };
-}
-
-/* ============ 頂部運轉狀態列 ============ */
-const runbar=document.getElementById("runbar");
-let runbarTimer;
-function setRun(kind, text, sub){
-  clearTimeout(runbarTimer);
-  if(!kind){ runbar.className="runbar"; return; }
-  const icon = kind==="rec" ? '<span class="dot"></span>' : kind==="busy" ? '<span class="spin"></span>' : kind==="ok" ? "✅" : "⚠️";
-  runbar.className="runbar show "+kind;
-  runbar.innerHTML=`${icon}<div>${text}${sub?`<span class="sub2">${sub}</span>`:""}</div>`;
-  if(kind==="ok"||kind==="err") runbarTimer=setTimeout(()=>{ if(!recording) setRun(null); },8000);
-}
-
-/* ============ IndexedDB (存音檔) ============ */
+/* ============ IndexedDB ============ */
 let db;
 function openDB(){return new Promise((res,rej)=>{
   const r=indexedDB.open("recNotes",1);
@@ -291,30 +123,14 @@ function dbPut(o){return new Promise((res,rej)=>{const t=db.transaction("recs","
 function dbAll(){return new Promise((res,rej)=>{const t=db.transaction("recs","readonly");const rq=t.objectStore("recs").getAll();rq.onsuccess=()=>res(rq.result||[]);rq.onerror=rej;});}
 function dbDel(id){return new Promise((res,rej)=>{const t=db.transaction("recs","readwrite");t.objectStore("recs").delete(id);t.oncomplete=res;t.onerror=rej;});}
 
-/* ============ 錄音 ============ */
-let recording=false, mediaRec, chunks=[], stream, startTime, timerInt, audioCtx, analyser, meterRAF, wakeLock=null;
-let silentFrames=0;
-const recbtn=document.getElementById("recbtn");
-const statusEl=document.getElementById("status");
-const timerEl=document.getElementById("timer");
-const hintEl=document.getElementById("hint");
-const meterEl=document.getElementById("meter");
-const silentWarn=document.getElementById("silentWarn");
-const wakeInfo=document.getElementById("wakeInfo");
-
-const BARS=22;
-for(let i=0;i<BARS;i++){const d=document.createElement("div");d.className="bar";meterEl.appendChild(d);}
-const bars=[...meterEl.children];
+/* ============ 錄音(默默的) ============ */
+let recording=false, mediaRec, chunks=[], stream, startTime, wakeLock=null;
 
 function fmt(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   const mm=String(m).padStart(2,"0"),ss=String(x).padStart(2,"0");return h>0?`${h}:${mm}:${ss}`:`${mm}:${ss}`;}
 
-async function requestWake(){
-  try{ if("wakeLock" in navigator){ wakeLock=await navigator.wakeLock.request("screen");
-    wakeInfo.innerHTML='🔆 螢幕保持喚醒 <b>開啟</b>'; } }
-  catch(e){ wakeInfo.textContent="(此裝置不支援螢幕喚醒鎖,錄音時請別鎖屏)"; }
-}
-async function releaseWake(){ try{ if(wakeLock){await wakeLock.release(); wakeLock=null; wakeInfo.textContent="";} }catch(e){} }
+async function requestWake(){ try{ if("wakeLock" in navigator) wakeLock=await navigator.wakeLock.request("screen"); }catch(e){} }
+async function releaseWake(){ try{ if(wakeLock){await wakeLock.release(); wakeLock=null;} }catch(e){} }
 document.addEventListener("visibilitychange",()=>{ if(wakeLock===null && recording && document.visibilityState==="visible") requestWake(); });
 
 function pickMime(){
@@ -324,11 +140,13 @@ function pickMime(){
 }
 
 async function startRec(){
+  if(recording) return;
+  startBtn.disabled=true;
   try{
     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   }catch(e){
-    statusEl.textContent="無法取得麥克風";
-    hintEl.innerHTML="請在彈出視窗按「允許」使用麥克風。<br>若在 App 內開啟,請改用 Safari 打開這個網址。";
+    startBtn.disabled=false;
+    say("沒拿到麥克風:請按「允許」,或改用 Safari 開");
     return;
   }
   chunks=[];
@@ -338,152 +156,129 @@ async function startRec(){
   mediaRec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
   mediaRec.onstop=onStop;
   mediaRec.start(1000);
-
-  recording=true; startTime=Date.now(); silentFrames=0;
-  recbtn.classList.add("rec"); meterEl.classList.add("live");
-  statusEl.textContent="● 錄音中"; statusEl.style.color="var(--red)";
-  hintEl.textContent="錄好了請按下面的「完成錄音」";
-  showCurCourse(true); finbtn.classList.add("show");
-  timerInt=setInterval(()=>{ const t=fmt((Date.now()-startTime)/1000); timerEl.textContent=t;
-    setRun("rec",`錄音中 · ${curCourse} · ${t}`,"運轉中,請勿關閉這頁"); },250);
-
-  // level meter
-  try{
-    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
-    if(audioCtx.state==="suspended") await audioCtx.resume();
-    analyser=audioCtx.createAnalyser(); analyser.fftSize=512;
-    audioCtx.createMediaStreamSource(stream).connect(analyser);
-    const data=new Uint8Array(analyser.frequencyBinCount);
-    const loop=()=>{
-      if(!recording) return;
-      analyser.getByteFrequencyData(data);
-      let sum=0; for(let i=0;i<data.length;i++) sum+=data[i]*data[i];
-      const rms=Math.sqrt(sum/data.length)/255; // 0..~1
-      const lvl=Math.min(1,rms*2.6);
-      for(let i=0;i<BARS;i++){
-        const center=1-Math.abs(i-(BARS-1)/2)/((BARS-1)/2);
-        const h=6+lvl*36*(0.45+0.55*center);
-        bars[i].style.height=h.toFixed(0)+"px";
-        bars[i].style.background = lvl<0.04 ? "var(--line)" : (lvl>0.75?"var(--amber)":"var(--mint-dim)");
-      }
-      // 靜音看門狗:連續無聲約 4 秒 → 警告
-      if(rms<0.012){ silentFrames++; } else { silentFrames=0; silentWarn.classList.remove("show"); }
-      if(silentFrames>240){ silentWarn.classList.add("show"); }
-      meterRAF=requestAnimationFrame(loop);
-    };
-    loop();
-  }catch(e){}
+  recording=true; startTime=Date.now();
+  showFruit(true); say("");
   requestWake();
 }
 
-function stopRec(){ if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop(); }
+function stopRec(){ if(mediaRec && mediaRec.state!=="inactive"){ stopBtn.disabled=true; mediaRec.stop(); } }
 
 async function onStop(){
   recording=false;
-  clearInterval(timerInt); cancelAnimationFrame(meterRAF);
-  recbtn.classList.remove("rec"); meterEl.classList.remove("live"); silentWarn.classList.remove("show");
-  finbtn.classList.remove("show"); showCurCourse(false);
-  statusEl.textContent="儲存中…"; statusEl.style.color="var(--muted)";
-  setRun("busy","儲存錄音中…","請稍等,別關閉這頁");
-  bars.forEach(b=>{b.style.height="6px";b.style.background="var(--line)";});
   releaseWake();
-
   const dur=(Date.now()-startTime)/1000;
   const type=(mediaRec && mediaRec.mimeType) || chunks[0]?.type || "audio/mp4";
   const blob=new Blob(chunks,{type});
   if(stream) stream.getTracks().forEach(t=>t.stop());
-  if(audioCtx) try{audioCtx.close();}catch(e){}
-
-  const HINT0="按紅鈕 → 選分類 → 開始錄音";
-  if(blob.size<1200 || dur<0.6){ statusEl.textContent="錄音太短,未儲存"; timerEl.textContent="00:00"; hintEl.textContent=HINT0;
-    setRun("err","錄音太短,沒有儲存"); return; }
-
+  showFruit(false);
+  if(blob.size<1200 || dur<0.6){ say("太短了,沒有存"); return; }
   const now=new Date(startTime);
-  const rec={ id:"r_"+now.getTime(), course:curCourse, createdAt:now.toISOString(),
+  const rec={ id:"r_"+now.getTime(), course:COURSE, kind:"", slides:"", createdAt:now.toISOString(),
     duration:dur, mime:type, blob, status:"待上傳" };
   try{ await dbPut(rec); }
-  catch(e){ statusEl.textContent="儲存失敗"; setRun("err","儲存失敗","手機空間可能不足,請先別關這頁"); return; }
-  statusEl.textContent="準備就緒"; timerEl.textContent="00:00"; hintEl.textContent=HINT0;
-  setRun("ok","錄音完成,已儲存",`${rec.course} · ${fmt(dur)}`);
-  await renderList();
-  showSaved(rec);
+  catch(e){ say("存檔失敗:手機空間可能不足"); return; }
+  askTopic(rec);
 }
 
-const finbtn=document.getElementById("finbtn");
-recbtn.onclick=()=>{ if(recording){ askFinish(); } else { askCourse(); } };
-finbtn.onclick=askFinish;
+/* ============ 結束後:問主題 → 問種類 →(課程)問簡報 ============ */
+const DEFAULT_TOPICS=["DBA","財務管理","AI空調","銷售顧問","HIAI"];
+function getTopics(){ try{ return JSON.parse(LS.get("topics"))||DEFAULT_TOPICS.slice(); }catch(e){ return DEFAULT_TOPICS.slice(); } }
+function addTopic(t){ const a=getTopics().filter(x=>x!==t); a.unshift(t); LS.set("topics",JSON.stringify(a.slice(0,12))); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function openSheet(html){ sheet.innerHTML=html; modal.classList.add("show"); modal.dataset.locked="1"; }
+function endSheet(){ modal.dataset.locked=""; closeSheet(); }
 
-/* ============ 清單 ============ */
-const listEl=document.getElementById("list");
-const countEl=document.getElementById("count");
+function askTopic(rec){
+  const tops=getTopics();
+  openSheet(`<h3>這一場的主題是?</h3>
+    <div class="grid">${tops.map(t=>`<button class="chip" data-t="${esc(t)}">${esc(t)}</button>`).join("")}
+      <button class="chip" id="otherT">其他…</button></div>
+    <div id="otherBox" style="display:none"><input class="tin" id="tIn" placeholder="自己打主題" maxlength="30">
+      <button class="btn ok" id="tGo">確定</button></div>`);
+  sheet.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>pickTopic(rec,b.dataset.t));
+  document.getElementById("otherT").onclick=()=>{ document.getElementById("otherBox").style.display="block"; document.getElementById("tIn").focus(); };
+  document.getElementById("tGo").onclick=()=>{ const v=document.getElementById("tIn").value.trim().replace(/[\\/:*?"<>|_]/g," "); if(v) pickTopic(rec,v); };
+}
+function pickTopic(rec,t){ rec.course=t; addTopic(t); askKind(rec); }
+
+function askKind(rec){
+  openSheet(`<h3>${esc(rec.course)}:這是哪一種?</h3>
+    <div class="btns">
+      <button class="btn" data-k="會議">🤝 會議<small>誰說了什麼、交辦誰做什麼</small></button>
+      <button class="btn" data-k="課程">📚 課程<small>課程進度、重點整理</small></button>
+      <button class="btn" data-k="重點">📝 只記重點</button>
+    </div>`);
+  sheet.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ rec.kind=b.dataset.k; rec.kind==="課程"?askSlides(rec):finish(rec); });
+}
+function askSlides(rec){
+  openSheet(`<h3>這堂課的簡報檔在哪裡?</h3>
+    <div class="msg">貼網址就好;沒有可以先跳過,之後再給我</div>
+    <input class="tin" id="sIn" placeholder="https://…" inputmode="url">
+    <div class="btns"><button class="btn ok" id="sGo">好了</button><button class="btn" id="sSkip">先跳過</button></div>`);
+  document.getElementById("sGo").onclick=()=>{ rec.slides=document.getElementById("sIn").value.trim(); finish(rec); };
+  document.getElementById("sSkip").onclick=()=>finish(rec);
+}
+async function finish(rec){
+  endSheet();
+  try{ await dbPut(rec); }catch(e){}
+  say(`已記下:${rec.course}・${rec.kind}`);
+}
+
+startBtn.onclick=startRec;
+stopBtn.onclick=stopRec;
+window.addEventListener("beforeunload",e=>{ if(recording){ e.preventDefault(); e.returnValue=""; } });
+
+/* ============ 錄音檔(小字「錄音檔」才打開) ============ */
+const modal=document.getElementById("modal"), sheet=document.getElementById("sheet");
 const objectURLs=[];
+function closeSheet(){ modal.classList.remove("show"); sheet.innerHTML=""; objectURLs.forEach(u=>URL.revokeObjectURL(u)); objectURLs.length=0; }
+modal.onclick=e=>{ if(e.target===modal && !modal.dataset.locked) closeSheet(); };
 function extFor(mime){ if(/mp4|aac/.test(mime))return "m4a"; if(/webm/.test(mime))return "webm"; if(/ogg/.test(mime))return "ogg"; return "m4a"; }
-
-async function renderList(){
-  objectURLs.forEach(u=>URL.revokeObjectURL(u)); objectURLs.length=0;
-  const recs=(await dbAll()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
-  countEl.textContent=recs.length?`共 ${recs.length} 則`:"";
-  if(!recs.length){ listEl.innerHTML='<div class="empty">還沒有錄音 🎙️<br>按下紅色大鈕,選分類就開始。</div>'; return; }
-  listEl.innerHTML="";
-  recs.forEach(r=>{
-    const url=URL.createObjectURL(r.blob); objectURLs.push(url);
-    const d=new Date(r.createdAt);
-    const when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
-    const fname=fileName(r);
-    const st=(!r.status||r.status==="待整理")?"待上傳":r.status;
-    const bcls=st.startsWith("已上傳")?"done":st==="上傳中"?"busy":"wait";
-    const card=document.createElement("div"); card.className="rec";
-    card.innerHTML=`
-      <div class="top">
-        <span class="tag" style="background:${(TAGCOLOR[r.course]||'#8b97a8')}22;color:${TAGCOLOR[r.course]||'#8b97a8'}">${r.course}</span>
-        <span class="dur">${fmt(r.duration)}</span>
-        <span class="badge ${bcls}">${st}</span>
-        <span class="when">${when}</span>
-      </div>
-      <audio controls preload="none" src="${url}"></audio>
-      <div class="acts">
-        <button class="share">⬆️ ${bcls==="done"?"再傳一次":"上傳雲端"}</button>
-        <button class="dl">⬇️ 下載</button>
-        <button class="del">🗑️</button>
-      </div>`;
-    card.querySelector(".share").onclick=()=>shareRec(r,fname);
-    card.querySelector(".dl").onclick=()=>{const a=document.createElement("a");a.href=url;a.download=fname;a.click();};
-    card.querySelector(".del").onclick=async()=>{ if(confirm("刪除這則錄音?")){ await dbDel(r.id); renderList(); } };
-    listEl.appendChild(card);
-  });
-}
-
 function fileName(r){
   const d=new Date(r.createdAt), p=n=>String(n).padStart(2,"0");
   return `${r.course}_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.${extFor(r.mime)}`;
 }
-async function setStatus(r,s){ r.status=s; try{ await dbPut(r); }catch(e){} await renderList(); }
 
-async function shareRec(r,fname){
-  const prev=r.status;
-  setRun("busy","準備上傳中…",`${r.course} · ${fmt(r.duration)} · ${(r.blob.size/1048576).toFixed(1)} MB`);
-  await setStatus(r,"上傳中");
+async function openFiles(){
+  if(!db) return;
+  objectURLs.forEach(u=>URL.revokeObjectURL(u)); objectURLs.length=0;
+  const recs=(await dbAll()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  sheet.innerHTML=`<h3>錄音檔</h3><div id="list"></div><button class="btn" id="closeFiles">關閉</button>`;
+  document.getElementById("closeFiles").onclick=closeSheet;
+  const list=document.getElementById("list");
+  if(!recs.length) list.innerHTML='<div class="empty">還沒有錄音</div>';
+  recs.forEach(r=>{
+    const url=URL.createObjectURL(r.blob); objectURLs.push(url);
+    const d=new Date(r.createdAt);
+    const when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+    const done=(r.status||"").startsWith("已上傳");
+    const card=document.createElement("div"); card.className="rec";
+    card.innerHTML=`
+      <div class="top"><b>${fmt(r.duration)}</b><span class="badge ${done?"done":""}">${done?"已上傳":"待上傳"}</span><span class="when">${when}</span></div>
+      <audio controls preload="none" src="${url}"></audio>
+      <div class="acts"><button class="share">⬆️ 上傳雲端</button><button class="del">🗑️</button></div>`;
+    card.querySelector(".share").onclick=()=>shareRec(r);
+    card.querySelector(".del").onclick=async()=>{ if(confirm("刪除這則錄音?")){ await dbDel(r.id); openFiles(); } };
+    list.appendChild(card);
+  });
+  modal.classList.add("show");
+}
+document.getElementById("filesBtn").onclick=openFiles;
+
+async function shareRec(r){
+  const fname=fileName(r);
   const file=new File([r.blob],fname,{type:r.mime});
   if(navigator.canShare && navigator.canShare({files:[file]})){
-    setRun("busy","上傳中:請在分享面板選「Google 雲端硬碟」","存進「錄音神收件匣」夾,按「上傳」");
     try{
-      await navigator.share({files:[file], title:fname, text:`${r.course} 錄音`});
-      await setStatus(r,"已上傳 ✓");
-      setRun("ok","已交給雲端硬碟上傳 ✓","大檔案會在背景繼續傳,完成前別刪 Google 雲端硬碟 App 裡的進度");
-      return;
-    }catch(e){
-      await setStatus(r,prev==="已上傳 ✓"?prev:"待上傳");
-      if(e.name==="AbortError"){ setRun("err","上傳取消了","想上傳時再按一次「上傳雲端」"); return; }
-      setRun("err","上傳沒成功","改用下載方式,請存到檔案後再傳");
-    }
+      await navigator.share({files:[file], title:fname});
+      r.status="已上傳 ✓"; try{ await dbPut(r); }catch(e){}
+      openFiles();
+    }catch(e){}
+    return;
   }
-  // fallback:下載
   const url=URL.createObjectURL(r.blob); const a=document.createElement("a"); a.href=url; a.download=fname; a.click();
   setTimeout(()=>URL.revokeObjectURL(url),4000);
-  if(!(navigator.canShare && navigator.canShare({files:[file]}))){ await setStatus(r,"待上傳"); setRun("ok","已下載檔案","這台裝置不支援分享,請手動把檔案傳到雲端"); }
 }
-
-window.addEventListener("beforeunload",e=>{ if(recording){ e.preventDefault(); e.returnValue=""; } });
 
 /* ============ 開鎖(Face ID + 備用密碼) ============ */
 const lockEl=document.getElementById("lock");
@@ -520,13 +315,11 @@ async function faceIdCheck(){
 
 function doUnlock(){
   unlocked=true; failCount=0; lockEl.classList.remove("show"); lockEl.innerHTML="";
-  openDB().then(renderList).catch(()=>{ listEl.innerHTML='<div class="empty">此瀏覽器不支援本機儲存。<br>請用 Safari 開啟。</div>'; });
+  openDB().catch(()=>say("這個瀏覽器不能存檔,請用 Safari 開"));
 }
 function doLock(){
   if(recording) return;            // 錄音中不上鎖,避免中斷
   unlocked=false; closeSheet();
-  objectURLs.forEach(u=>URL.revokeObjectURL(u)); objectURLs.length=0;
-  listEl.innerHTML=""; countEl.textContent="";
   showLockScreen();
 }
 
@@ -536,7 +329,7 @@ async function showLockScreen(){
   const hasFace=!!LS.get("lock_cred");
   lockEl.innerHTML=`
     <img src="icons/icon-192.png" alt="" style="width:72px;height:72px;border-radius:18px;margin-bottom:12px">
-    <h2>🔒 隨身錄音筆記已上鎖</h2>
+    <h2>🔒 已上鎖</h2>
     <div class="msg">${hasFace?"用 Face ID 解鎖,或輸入你的密碼":"輸入你的密碼解鎖"}</div>
     <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="••••">
     <div class="err" id="pinErr"></div>
@@ -599,7 +392,6 @@ function offerFaceId(){
   };
 }
 
-document.getElementById("lockNow").onclick=()=>{ if(recording){ setRun("err","錄音中不能上鎖","請先完成錄音"); return; } doLock(); };
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="hidden"){ hiddenAt=Date.now(); }
   else if(unlocked && !recording && hiddenAt && Date.now()-hiddenAt>60000){ doLock(); }
