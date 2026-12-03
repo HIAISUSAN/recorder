@@ -45,8 +45,27 @@
   .md blockquote{margin:8px 0; padding:6px 12px; border-left:3px solid var(--mint); color:var(--muted);}
   .md ul{padding-left:20px; margin:4px 0;} .md hr{border:none; border-top:1px solid var(--line); margin:14px 0;}
   .md pre{white-space:pre-wrap; font-size:12.5px; background:var(--card); padding:8px; border-radius:8px; overflow-x:auto;}
-  .files{position:fixed; left:0; right:0; bottom:calc(14px + env(safe-area-inset-bottom)); text-align:center;}
-  .files button{background:none; border:none; color:var(--muted2); font-size:12px; cursor:pointer; padding:8px;}
+  .sheet.full{max-height:94vh; min-height:70vh;}
+  .dhead{display:flex; align-items:center; justify-content:space-between;} .dhead h3{margin:0;}
+  .x{background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer; padding:4px 8px;}
+  .stats{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0 10px;}
+  .stats div{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 4px; text-align:center;}
+  .stats b{display:block; font-size:22px; color:var(--mint);} .stats span{font-size:11.5px; color:var(--muted);}
+  .busy{background:rgba(96,165,250,.12); border:1px solid var(--blue); color:#bcd7ff; border-radius:12px; padding:9px 12px; font-size:13px; margin-bottom:10px;}
+  .filters{display:flex; gap:8px; margin-bottom:12px;}
+  .fchip{flex:1; padding:8px 0; border-radius:999px; background:var(--card); border:1px solid var(--line); color:var(--muted); font-size:13px; font-weight:700; cursor:pointer;}
+  .fchip.on{border-color:var(--mint); color:var(--mint); background:rgba(74,222,128,.1);}
+  .topic{margin-bottom:16px;} .tname{font-size:15px; font-weight:800; margin:4px 2px 8px;}
+  .card{display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); color:var(--text);
+    border-radius:14px; padding:12px 14px; margin-bottom:8px; cursor:pointer; font-size:14px;}
+  .card.new{border-color:var(--mint);} .card small{display:block; color:var(--muted); font-size:12px; margin-top:3px;}
+  .dashcard{background:rgba(74,222,128,.08); border-color:rgba(74,222,128,.4);}
+  .ctop{display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:12px;}
+  .kb{background:rgba(96,165,250,.15); color:var(--blue); padding:2px 8px; border-radius:6px; font-weight:700;}
+  .cdate{color:var(--muted);} .nb{margin-left:auto; background:var(--mint); color:#062b14; font-weight:800; padding:1px 7px; border-radius:6px;}
+  .csum{color:#cfd6e2; font-size:13.5px; line-height:1.6; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden;}
+  .md .tbl{overflow-x:auto;} .md table{border-collapse:collapse; font-size:13px; margin:8px 0;}
+  .md td{border:1px solid var(--line); padding:5px 7px; vertical-align:top;}
 
   /* 錄音檔清單(收在小字裡,平常看不到) */
   .modal{position:fixed; inset:0; z-index:50; display:none; align-items:flex-end; justify-content:center;
@@ -102,9 +121,8 @@
     <button id="stopBtn" disabled>結束</button>
   </div>
   <div class="note" id="note"></div>
-  <button class="notesbtn" id="notesBtn" style="display:none">📄 筆記</button>
+  <button class="notesbtn" id="notesBtn">📊 筆記儀表板</button>
 </div>
-<div class="files"><button id="filesBtn">錄音檔</button></div>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="lock show" id="lock"></div>
@@ -234,33 +252,52 @@ async function saveToCloud(rec,tokReady){
 }
 async function retryPending(){
   if(!db||!tokenValid()) return;
-  for(const r of await dbAll()){ if(r.kind && !pendingUp[r.id]) await saveToCloud(r,null); }
+  for(const r of await dbAll()){
+    if(pendingUp[r.id]) continue;
+    if(!r.kind){ r.kind="重點"; if(!r.course||r.course==="錄音") r.course="舊錄音"; }   // 以前的錄音一律當「重點」送上雲端
+    await saveToCloud(r,null);
+  }
 }
 
-/* ============ 整理好的筆記(電腦整理完放回雲端,這裡顯示) ============ */
+/* ============ 筆記儀表板(電腦整理完放回雲端的重點) ============ */
 const notesBtn=document.getElementById("notesBtn");
-let notesCache=[];
+let notesCache=[], busyCount=0, dashFilter="全部";
 const seenNotes=()=>{ try{ return JSON.parse(LS.get("seen_notes")||"[]"); }catch(e){ return []; } };
+function noteInfo(f){                 // 檔名:主題_YYYY-MM-DD_HHMM_種類筆記.md / 主題_課程進度儀表板.md
+  const p=f.properties||{}, nm=f.name.replace(/\.md$/,"");
+  let meta={}; try{ meta=JSON.parse(f.description||"{}"); }catch(e){}
+  const m=nm.match(/^(.+)_(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})_/);
+  return { id:f.id, dash:p.dash==="1", kind:p.kind||meta.kind||"重點",
+    topic: meta.topic || (m?m[1]:nm.replace(/_課程進度儀表板$/,"")),
+    date: m?`${m[2]} ${m[3]}:${m[4]}`:"", summary: meta.summary||"", isNew:!seenNotes().includes(f.id) };
+}
 async function checkNotes(){
   if(!tokenValid()) return;
   try{
     const folder=await getFolder();
-    const q=encodeURIComponent(`'${folder}' in parents and trashed=false and properties has { key='notes' and value='1' }`);
-    const j=await (await gfetch("GET",`${DRV}?q=${q}&orderBy=createdTime desc&pageSize=60&fields=files(id,name,createdTime,description)`)).json();
+    const q1=encodeURIComponent(`'${folder}' in parents and trashed=false and properties has { key='notes' and value='1' }`);
+    const j=await (await gfetch("GET",`${DRV}?q=${q1}&orderBy=createdTime desc&pageSize=200&fields=files(id,name,createdTime,description,properties)`)).json();
     notesCache=j.files||[];
+    const q2=encodeURIComponent(`'${folder}' in parents and trashed=false and (properties has { key='st' and value='new' } or properties has { key='st' and value='working' })`);
+    busyCount=((await (await gfetch("GET",`${DRV}?q=${q2}&fields=files(id)`)).json()).files||[]).length;
     const n=notesCache.filter(f=>!seenNotes().includes(f.id)).length;
-    notesBtn.style.display=notesCache.length?"":"none";
-    notesBtn.textContent=n?`📄 有 ${n} 份新筆記`:"📄 筆記";
+    notesBtn.textContent=n?`📊 筆記儀表板 · ${n} 份新的`:"📊 筆記儀表板";
   }catch(e){ if(String(e).includes("404")) LS.set("g_folder",""); }
 }
 function mdToHtml(md){
-  const out=[]; let inList=false, inPre=false;
+  const out=[]; let inList=false, inPre=false, inTable=false;
   const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>");
   for(const line of md.split(/\r?\n/)){
     if(line.startsWith("```")){ out.push(inPre?"</pre>":"<pre>"); inPre=!inPre; continue; }
     if(inPre){ out.push(esc(line)+"\n"); continue; }
+    if(/^\s*\|.*\|\s*$/.test(line)){
+      if(/^\s*\|[\s:\-|]+\|\s*$/.test(line)) continue;
+      if(!inTable){ out.push('<div class="tbl"><table>'); inTable=true; }
+      out.push("<tr>"+line.trim().slice(1,-1).split("|").map(c=>`<td>${inline(c.trim())}</td>`).join("")+"</tr>"); continue;
+    }
+    if(inTable){ out.push("</table></div>"); inTable=false; }
     const li=line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)/);
-    if(li){ if(!inList){ out.push("<ul>"); inList=true; } out.push(`<li>${inline(li[1])}</li>`); continue; }
+    if(li){ if(!inList){ out.push("<ul>"); inList=true; } out.push(`<li>${inline(li[1].replace(/^\[ \]\s*/,"☐ ").replace(/^\[x\]\s*/i,"☑ "))}</li>`); continue; }
     if(inList){ out.push("</ul>"); inList=false; }
     const h=line.match(/^(#{1,3})\s+(.*)/);
     if(h) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
@@ -268,30 +305,56 @@ function mdToHtml(md){
     else if(line.startsWith(">")) out.push(`<blockquote>${inline(line.replace(/^>\s?/,""))}</blockquote>`);
     else if(line.trim()) out.push(`<p>${inline(line)}</p>`);
   }
-  if(inList) out.push("</ul>"); if(inPre) out.push("</pre>");
+  if(inList) out.push("</ul>"); if(inPre) out.push("</pre>"); if(inTable) out.push("</table></div>");
   return out.join("");
 }
-function openNotes(){
-  const seen=seenNotes();
-  sheet.innerHTML=`<h3>整理好的筆記</h3>${notesCache.map(f=>{ const d=new Date(f.createdTime);
-    return `<button class="nitem ${seen.includes(f.id)?"":"new"}" data-id="${f.id}">${esc(f.name.replace(/\.md$/,""))}<small>${d.getMonth()+1}/${d.getDate()} 整理完成${seen.includes(f.id)?"":" · 新"}</small></button>`; }).join("")}
-    <button class="btn" id="closeN">關閉</button>`;
+const KICON={"會議":"🤝","課程":"📚","重點":"📝"};
+function openDash(){
+  const all=notesCache.map(noteInfo);
+  const notes=all.filter(x=>!x.dash), dashes=all.filter(x=>x.dash);
+  const cnt=k=>notes.filter(x=>x.kind===k).length;
+  const shown=notes.filter(x=>dashFilter==="全部"||x.kind===dashFilter);
+  const topics=[...new Set(shown.map(x=>x.topic))];
+  sheet.className="sheet full";
+  sheet.innerHTML=`
+    <div class="dhead"><h3>📊 筆記儀表板</h3><button class="x" id="closeN">✕</button></div>
+    <div class="stats">
+      <div><b>${notes.length}</b><span>份筆記</span></div>
+      <div><b>${cnt("會議")}</b><span>🤝 會議</span></div>
+      <div><b>${cnt("課程")}</b><span>📚 課程</span></div>
+      <div><b>${cnt("重點")}</b><span>📝 重點</span></div>
+    </div>
+    ${busyCount?`<div class="busy">⏳ 還有 ${busyCount} 場錄音整理中,約 15–30 分鐘會出現</div>`:""}
+    <div class="filters">${["全部","會議","課程","重點"].map(k=>`<button class="fchip ${k===dashFilter?"on":""}" data-f="${k}">${k}</button>`).join("")}</div>
+    ${!notes.length?`<div class="empty">還沒有整理好的筆記。<br>錄完按「結束」、選好主題,約 15–30 分鐘會出現在這裡。</div>`:""}
+    ${topics.map(t=>{ const d=dashes.find(x=>x.topic===t);
+      return `<div class="topic"><div class="tname">${esc(t)}</div>
+        ${d?`<button class="card dashcard" data-id="${d.id}">📈 <b>課程進度儀表板</b><small>這門課上到哪、還不熟的地方、累積術語</small></button>`:""}
+        ${shown.filter(x=>x.topic===t).map(x=>`<button class="card ${x.isNew?"new":""}" data-id="${x.id}">
+          <div class="ctop"><span class="kb">${KICON[x.kind]||"📝"} ${x.kind}</span><span class="cdate">${x.date}</span>${x.isNew?'<span class="nb">新</span>':""}</div>
+          <div class="csum">${x.summary?esc(x.summary):"點開看整理好的重點"}</div></button>`).join("")}
+      </div>`; }).join("")}`;
   sheet.querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>showNote(b.dataset.id));
-  document.getElementById("closeN").onclick=closeSheet;
+  sheet.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ dashFilter=b.dataset.f; openDash(); });
+  document.getElementById("closeN").onclick=()=>{ sheet.className="sheet"; closeSheet(); };
   modal.classList.add("show");
 }
 async function showNote(id){
   sheet.innerHTML=`<div class="empty">讀取中…</div>`;
   try{
     const txt=await (await gfetch("GET",`${DRV}/${id}?alt=media`)).text();
-    const s=seenNotes(); if(!s.includes(id)){ s.push(id); LS.set("seen_notes",JSON.stringify(s.slice(-300))); }
-    sheet.innerHTML=`<button class="btn" id="backN">← 回筆記列表</button><div class="md">${mdToHtml(txt)}</div><button class="btn" id="backN2">← 回筆記列表</button>`;
-    document.getElementById("backN").onclick=document.getElementById("backN2").onclick=()=>{ checkNotes(); openNotes(); };
-  }catch(e){ sheet.innerHTML=`<div class="empty">讀不到,可能需要重新登入 Google</div><button class="btn" id="backN">← 回去</button>`;
-    document.getElementById("backN").onclick=openNotes; }
+    const s=seenNotes(); if(!s.includes(id)){ s.push(id); LS.set("seen_notes",JSON.stringify(s.slice(-500))); }
+    sheet.innerHTML=`<button class="btn" id="backN">← 回儀表板</button><div class="md">${mdToHtml(txt)}</div><button class="btn" id="backN2">← 回儀表板</button>`;
+    sheet.scrollTop=0;
+    document.getElementById("backN").onclick=document.getElementById("backN2").onclick=()=>{ checkNotes(); openDash(); };
+  }catch(e){ sheet.innerHTML=`<div class="empty">讀不到,可能需要重新連 Google</div><button class="btn" id="backN">← 回去</button>`;
+    document.getElementById("backN").onclick=openDash; }
 }
-notesBtn.onclick=()=>{ if(tokenValid()) openNotes(); else gotoGoogle(); };
-setInterval(()=>{ if(document.visibilityState==="visible" && unlocked) checkNotes(); },5*60*1000);
+notesBtn.onclick=async()=>{
+  if(!tokenValid()){ say("連到 Google…"); setTimeout(gotoGoogle,400); return; }
+  notesBtn.disabled=true; await checkNotes(); notesBtn.disabled=false; openDash();
+};
+setInterval(()=>{ if(document.visibilityState==="visible") checkNotes(); },5*60*1000);
 
 /* ============ 錄音(默默的) ============ */
 let recording=false, mediaRec, chunks=[], stream, startTime, wakeLock=null, streamer=null;
@@ -366,7 +429,7 @@ const DEFAULT_TOPICS=["DBA","財務管理","AI空調","銷售顧問","HIAI"];
 function getTopics(){ try{ return JSON.parse(LS.get("topics"))||DEFAULT_TOPICS.slice(); }catch(e){ return DEFAULT_TOPICS.slice(); } }
 function addTopic(t){ const a=getTopics().filter(x=>x!==t); a.unshift(t); LS.set("topics",JSON.stringify(a.slice(0,12))); }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function openSheet(html){ sheet.innerHTML=html; modal.classList.add("show"); modal.dataset.locked="1"; }
+function openSheet(html){ sheet.className="sheet"; sheet.innerHTML=html; modal.classList.add("show"); modal.dataset.locked="1"; }
 function endSheet(){ modal.dataset.locked=""; closeSheet(); }
 
 function askTopic(rec){
@@ -447,7 +510,7 @@ async function openFiles(){
   });
   modal.classList.add("show");
 }
-document.getElementById("filesBtn").onclick=openFiles;
+
 
 async function shareRec(r){
   const fname=fileName(r);
@@ -577,7 +640,7 @@ function offerFaceId(){
 }
 
 /* ============ 自動更新:手機會快取舊版,打開或切回來時檢查,有新版就自己重新載入 ============ */
-const APP_VER="4.3";
+const APP_VER="4.4";
 async function checkUpdate(){
   if(recording) return;
   try{
