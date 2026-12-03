@@ -288,6 +288,7 @@ function mdToHtml(md){
   const out=[]; let inList=false, inPre=false, inTable=false;
   const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>");
   for(const line of md.split(/\r?\n/)){
+    if(!inPre && /^\s*<!--.*-->\s*$/.test(line)) continue;
     if(line.startsWith("```")){ out.push(inPre?"</pre>":"<pre>"); inPre=!inPre; continue; }
     if(inPre){ out.push(esc(line)+"\n"); continue; }
     if(/^\s*\|.*\|\s*$/.test(line)){
@@ -640,7 +641,7 @@ function offerFaceId(){
 }
 
 /* ============ 自動更新:手機會快取舊版,打開或切回來時檢查,有新版就自己重新載入 ============ */
-const APP_VER="4.4";
+const APP_VER="4.5";
 async function checkUpdate(){
   if(recording) return;
   try{
