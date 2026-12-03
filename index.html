@@ -576,6 +576,19 @@ function offerFaceId(){
   };
 }
 
+/* ============ 自動更新:手機會快取舊版,打開或切回來時檢查,有新版就自己重新載入 ============ */
+const APP_VER="4.3";
+async function checkUpdate(){
+  if(recording) return;
+  try{
+    const t=await (await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"})).text();
+    const m=t.match(/APP_VER="([^"]+)"/);
+    if(m && m[1]!==APP_VER && !recording) location.replace(location.pathname+"?v="+m[1]);
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(); });
+checkUpdate();
+
 /* ============ 啟動 ============ */
 // 2026-12-03 Susan 決定:取消 App 密碼鎖(打開就能用,保護交給 iPhone 本身的解鎖)
 takeTokenFromUrl(); LS.set("g_back","");
