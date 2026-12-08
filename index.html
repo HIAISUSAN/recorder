@@ -23,19 +23,27 @@
     -webkit-font-smoothing:antialiased;}
   body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
 
-  /* 主畫面:只有 水果 + 開始 / 結束 */
-  .main{min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
-    padding:30px 24px; gap:34px;}
-  .fruit{font-size:150px; line-height:1; user-select:none; transition:transform .25s;}
+  /* 主畫面:像手機桌面。座標＝桌面圖(1407x2000,圖放 Susan 私人雲端,不進公開 repo),鋪滿置中;🍋/🍎 在 Grok Bot 右邊,「照片」是筆記儀表板 */
+  .main{position:fixed; inset:0; overflow:hidden; container-type:size;}
+  .art{--u:max(100cqw / 1407, 100cqh / 2000); position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:calc(1407 * var(--u)); height:calc(2000 * var(--u)); background:linear-gradient(160deg,#3f78b5,#7aa7d8 42%,#4a6076 62%,#1c2b3d) 0 0/100% 100%;}
+  .art.nodesk .notesbtn::before{content:"📊"; position:absolute; left:calc(12 * var(--u)); top:calc(22 * var(--u)); width:calc(126 * var(--u)); height:calc(126 * var(--u));
+    border-radius:calc(32 * var(--u)); background:#fff; font-size:calc(80 * var(--u)); display:flex; align-items:center; justify-content:center;}
+  .art button{position:absolute; padding:0; border:0; background:none; cursor:pointer; color:#fff; font-family:inherit; touch-action:manipulation;}
+  .fruitbtn{left:calc(927 * var(--u)); top:calc(1420 * var(--u)); width:calc(220 * var(--u)); height:calc(230 * var(--u));}
+  .fruit{position:absolute; left:calc(47 * var(--u)); top:calc(30 * var(--u)); width:calc(126 * var(--u)); height:calc(126 * var(--u));
+    border-radius:calc(32 * var(--u)); background:#fff; display:flex; align-items:center; justify-content:center;
+    font-size:calc(84 * var(--u)); line-height:1; user-select:none; transition:transform .25s;}
   .fruit.pop{transform:scale(1.08);}
-  .note{min-height:20px; font-size:14px; color:var(--amber); text-align:center; line-height:1.6;}
-  .pair{display:flex; gap:14px; width:100%; max-width:360px;}
-  .pair button{flex:1; padding:20px 0; border-radius:20px; border:1px solid var(--line);
-    background:var(--card2); color:var(--text); font-size:22px; font-weight:800; letter-spacing:2px; cursor:pointer;}
-  .pair button:active{transform:scale(.97);}
-  .pair button:disabled{opacity:.28;}
-  .notesbtn{background:rgba(74,222,128,.12); border:1px solid var(--mint); color:var(--mint); border-radius:999px;
-    padding:10px 18px; font-size:15px; font-weight:700; cursor:pointer;}
+  .flabel{position:absolute; left:0; right:0; top:calc(180 * var(--u)); text-align:center; font-size:calc(33 * var(--u)); line-height:1.2; font-weight:500;}
+  .fruitbtn:active .fruit{filter:brightness(.8);}
+  .art .notesbtn{left:calc(628 * var(--u)); top:calc(1775 * var(--u)); width:calc(150 * var(--u)); height:calc(170 * var(--u));}
+  .nbadge{position:absolute; right:calc(-10 * var(--u)); top:0; min-width:calc(56 * var(--u)); padding:0 calc(12 * var(--u)); border-radius:999px;
+    background:#eb4e3d; font-size:calc(34 * var(--u)); line-height:calc(56 * var(--u));}
+  .nbadge:empty{display:none;}
+  .note{position:absolute; left:16px; right:16px; top:calc(50% + 712 * max(100cqw / 1407, 100cqh / 2000)); text-align:center;}
+  .note span{display:inline-block; background:rgba(0,0,0,.72); border-radius:18px; padding:7px 14px; font-size:14px; line-height:1.5; color:#fff;}
+  .note span:empty{display:none;}
   .nitem{display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); color:var(--text);
     border-radius:12px; padding:12px 14px; margin-bottom:8px; font-size:14px; cursor:pointer;}
   .nitem.new{border-color:var(--mint);}
@@ -115,13 +123,11 @@
 <body>
 
 <div class="main">
-  <div class="fruit" id="fruit" aria-label="沒在錄音">🍋</div>
-  <div class="pair">
-    <button id="startBtn">開始</button>
-    <button id="stopBtn" disabled>結束</button>
+  <div class="art nodesk" id="art">
+    <button class="fruitbtn" id="startBtn" aria-label="開始錄音"><span class="fruit" id="fruit">🍋</span><span class="flabel" id="flabel">開始</span></button>
+    <button class="notesbtn" id="notesBtn" aria-label="筆記儀表板"><span class="nbadge" id="nbadge"></span></button>
   </div>
-  <div class="note" id="note"></div>
-  <button class="notesbtn" id="notesBtn">📊 筆記儀表板</button>
+  <div class="note" role="status"><span id="note"></span></div>
 </div>
 
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
@@ -131,12 +137,13 @@
 /* v3:介面只有「開始 / 結束」。🍎 = 正在錄,🍋 = 沒在錄。不選分類、不跳視窗、不顯示計時。 */
 const COURSE="錄音";
 const fruit=document.getElementById("fruit"), note=document.getElementById("note");
-const startBtn=document.getElementById("startBtn"), stopBtn=document.getElementById("stopBtn");
+const startBtn=document.getElementById("startBtn"), stopBtn=startBtn;   // 同一顆:🍋 開始、🍎 結束
 
 function showFruit(rec){
   fruit.textContent = rec ? "🍎" : "🍋";
-  fruit.setAttribute("aria-label", rec ? "正在錄音" : "沒在錄音");
-  startBtn.disabled = rec; stopBtn.disabled = !rec;
+  document.getElementById("flabel").textContent = rec ? "結束" : "開始";
+  startBtn.setAttribute("aria-label", rec ? "結束錄音" : "開始錄音");
+  startBtn.disabled = false;
   fruit.classList.add("pop"); setTimeout(()=>fruit.classList.remove("pop"),250);
 }
 let noteTimer;
@@ -259,6 +266,23 @@ async function retryPending(){
   }
 }
 
+/* 桌面底圖:從私人雲端抓一次,之後留在手機 */
+async function loadDesk(){
+  try{
+    const c=await caches.open("desk"); let r=await c.match("desk.jpg");
+    if(!r && tokenValid()){
+      const q=encodeURIComponent(`'${await getFolder()}' in parents and trashed=false and properties has { key='desk' and value='1' }`);
+      const f=((await (await gfetch("GET",`${DRV}?q=${q}&fields=files(id)`)).json()).files||[])[0];
+      if(!f) return;
+      r=new Response(await (await gfetch("GET",`${DRV}/${f.id}?alt=media`)).blob(),{headers:{"Content-Type":"image/jpeg"}});
+      await c.put("desk.jpg",r.clone());
+    }
+    if(!r) return;
+    const art=document.getElementById("art");
+    art.style.backgroundImage=`url(${URL.createObjectURL(await r.blob())})`; art.classList.remove("nodesk");
+  }catch(e){}
+}
+
 /* ============ 筆記儀表板(電腦整理完放回雲端的重點) ============ */
 const notesBtn=document.getElementById("notesBtn");
 let notesCache=[], busyCount=0, dashFilter="全部";
@@ -281,7 +305,7 @@ async function checkNotes(){
     const q2=encodeURIComponent(`'${folder}' in parents and trashed=false and (properties has { key='st' and value='new' } or properties has { key='st' and value='working' })`);
     busyCount=((await (await gfetch("GET",`${DRV}?q=${q2}&fields=files(id)`)).json()).files||[]).length;
     const n=notesCache.filter(f=>!seenNotes().includes(f.id)).length;
-    notesBtn.textContent=n?`📊 筆記儀表板 · ${n} 份新的`:"📊 筆記儀表板";
+    document.getElementById("nbadge").textContent=n||"";
   }catch(e){ if(String(e).includes("404")) LS.set("g_folder",""); }
 }
 function mdToHtml(md){
@@ -472,8 +496,7 @@ function finish(rec){
   })();
 }
 
-startBtn.onclick=startRec;
-stopBtn.onclick=stopRec;
+startBtn.onclick=()=>recording?stopRec():startRec();
 window.addEventListener("beforeunload",e=>{ if(recording){ e.preventDefault(); e.returnValue=""; } });
 
 /* ============ 錄音檔(小字「錄音檔」才打開) ============ */
@@ -563,6 +586,7 @@ async function faceIdCheck(){
 
 function doUnlock(){
   unlocked=true; failCount=0; lockEl.classList.remove("show"); lockEl.innerHTML="";
+  loadDesk();
   openDB().then(()=>{ checkNotes(); retryPending(); }).catch(()=>say("這個瀏覽器不能存檔,請用 Safari 開"));
 }
 function doLock(){
@@ -641,7 +665,7 @@ function offerFaceId(){
 }
 
 /* ============ 自動更新:手機會快取舊版,打開或切回來時檢查,有新版就自己重新載入 ============ */
-const APP_VER="4.5";
+const APP_VER="5.0";
 async function checkUpdate(){
   if(recording) return;
   try{
